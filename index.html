@@ -76,7 +76,7 @@ const imgCol=()=>col.doc("cfg").collection("img");
 const saveImg=(id,data)=>idb("readwrite",st=>st.put(data,id)).catch(()=>setMsg("Não foi possível guardar a foto."));
 function editMonth(m,fn){const cur=(months[m]?.tx||[]).map(x=>({...x}));saveMonth(m,fn(cur))}
 dls={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return{status:"saved"}}};
-lsLoad();if(!cfg.name||cfg.name==="Nossa Igreja"){cfg.name=CHURCH;try{lsSave()}catch(e){}}render();
+lsLoad();if(!cfg.name||cfg.name==="Nossa Igreja"){cfg.name="Capela Menino Jesus de Praga - Bairro Agostini";try{lsSave()}catch(e){}}render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>setMsg("Pronto para uso sem internet.")).catch(()=>{});
 function accts(){return cfg.accts&&cfg.accts.length?cfg.accts:[{id:"a1",name:"Conta Sicoob"},{id:"a2",name:"Aplicação Sicoob"},{id:"a3",name:"Caixa"}]}
