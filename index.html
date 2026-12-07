@@ -62,7 +62,7 @@ const btn=(t,f,c)=>el("button",{type:"button",textContent:t,onclick:f,className:
 function danger(t,f){let a=false;const b=btn(t,()=>{if(a)return f();a=true;b.textContent="Toque de novo para confirmar";setTimeout(()=>{a=false;b.textContent=t},3000)});return b}
 
 let uidU=null,col=null,sample=null,dls=null,imgOK=false,maxImgs=1,ctl=null;
-let cfg={name:"Nossa Igreja",base:null,drive:""},months={},ym=curYm(),tab="resumo",review=[],filt="todos",q="",detail=false,acctF="all",addAcct=null;
+let cfg={name:"Capela Menino Jesus de Praga - Bairro Agostini",base:null,drive:""},months={},ym=curYm(),tab="resumo",review=[],filt="todos",q="",detail=false,acctF="all",addAcct=null;
 const LSK="fluxo-igreja-v1";
 function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open("fluxo-igreja-img",1);o.onupgradeneeded=()=>o.result.createObjectStore("i");o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction("i",mode),r=fn(t.objectStore("i"));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onabort=t.onerror=()=>{o.result.close();no(t.error)}}})}
 
@@ -76,7 +76,7 @@ const imgCol=()=>col.doc("cfg").collection("img");
 const saveImg=(id,data)=>idb("readwrite",st=>st.put(data,id)).catch(()=>setMsg("Não foi possível guardar a foto."));
 function editMonth(m,fn){const cur=(months[m]?.tx||[]).map(x=>({...x}));saveMonth(m,fn(cur))}
 dls={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return{status:"saved"}}};
-lsLoad();render();
+lsLoad();if(!cfg.name||cfg.name==="Nossa Igreja"){cfg.name=CHURCH;try{lsSave()}catch(e){}}render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>setMsg("Pronto para uso sem internet.")).catch(()=>{});
 function accts(){return cfg.accts&&cfg.accts.length?cfg.accts:[{id:"a1",name:"Conta Sicoob"},{id:"a2",name:"Aplicação Sicoob"},{id:"a3",name:"Caixa"}]}
@@ -235,6 +235,48 @@ for(const[id,d]of Object.entries(imgs))await saveImg(id,d);for(const m in by)edi
 const ks=Object.keys(by).sort();if(ks.length)ym=ks[ks.length-1];review=[];tab=nNew?"resumo":"lanc";render();setMsg(nNew+" lançamento(s) salvo(s)"+(nAtt?" e "+nAtt+" documento(s) anexado(s)":"")+".")}
 
 /* ---------- compartilhar ---------- */
+const CHURCH="Capela Menino Jesus de Praga - Bairro Agostini";
+const churchName=()=>cfg.name&&cfg.name!=="Nossa Igreja"?cfg.name:CHURCH;
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+function pw(s,z,b){let w=0;for(const ch of s){const c=ch.normalize("NFD")[0].charCodeAt(0);w+=(c>=32&&c<=126?HW[c-32]:556)}return w*z/1000*(b?1.07:1)}
+function pfit(s,max,z,b){s=String(s);if(pw(s,z,b)<=max)return s;while(s.length>1&&pw(s+"…",z,b)>max)s=s.slice(0,-1);return s.trimEnd()+"…"}
+function penc(s){let o="";for(const ch of String(s)){let c=ch.charCodeAt(0);if(c===0x2013)c=0x96;else if(c===0x2014)c=0x97;else if(c===0x2022)c=0x95;else if(c===0x2026)c=0x85;else if(c>255)c=63;o+=String.fromCharCode(c)}return o.replace(/[\\()]/g,"\\$&")}
+function PDF(title,sub){const W=595,H=842,M=40,pages=[];let ops,y;const P={W,H,M,get y(){return y},set y(v){y=v}};
+const col=h=>{const n=parseInt(h.slice(1),16);return[(n>>16)/255,(n>>8&255)/255,(n&255)/255].map(x=>x.toFixed(3)).join(" ")};
+P.page=()=>{ops="";pages.push(ops=[]);y=H-M};
+P.t=(x,yy,s,z=10,b=0,c="#222222",al="l")=>{s=String(s);if(al==="r")x-=pw(s,z,b);else if(al==="c")x-=pw(s,z,b)/2;ops.push("BT /F"+(b?2:1)+" "+z+" Tf "+col(c)+" rg "+x.toFixed(1)+" "+yy.toFixed(1)+" Td ("+penc(s)+") Tj ET")};
+P.r=(x,yy,w,h,c)=>ops.push(col(c)+" rg "+x.toFixed(1)+" "+yy.toFixed(1)+" "+w.toFixed(1)+" "+h.toFixed(1)+" re f");
+P.l=(x1,y1,x2,y2,c="#cccccc")=>ops.push(col(c)+" RG 0.5 w "+x1+" "+y1+" m "+x2+" "+y2+" l S");
+P.need=(h,head)=>{if(y-h<M+20){P.page();P.header(true);if(head)head()}};
+P.header=cont=>{P.t(M,y,churchName(),cont?10:15,1,"#1f5f8b");y-=cont?12:18;P.t(M,y,title+(sub?" · "+sub:""),cont?9:11,0,"#555555");y-=8;P.l(M,y,W-M,y,"#1f5f8b");y-=cont?14:20};
+P.build=()=>{const N=pages.length,now=new Date().toLocaleDateString("pt-BR");pages.forEach((p,i)=>{p.push("BT /F1 8 Tf 0.5 0.5 0.5 rg "+M+" 24 Td ("+penc("Gerado em "+now)+") Tj ET");const s="Página "+(i+1)+" de "+N;p.push("BT /F1 8 Tf 0.5 0.5 0.5 rg "+(W-M-pw(s,8)).toFixed(1)+" 24 Td ("+penc(s)+") Tj ET")});
+let out="%PDF-1.4\n",off=[];const w=(id,b)=>{off[id]=out.length;out+=id+" 0 obj\n"+b+"\nendobj\n"};
+w(1,"<< /Type /Catalog /Pages 2 0 R >>");w(2,"<< /Type /Pages /Kids ["+pages.map((_,i)=>(6+2*i)+" 0 R").join(" ")+"] /Count "+N+" >>");
+w(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");w(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+pages.forEach((p,i)=>{const c=p.join("\n");w(5+2*i,"<< /Length "+c.length+" >>\nstream\n"+c+"\nendstream");w(6+2*i,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(5+2*i)+" 0 R >>")});
+const n=5+2*N,xr=out.length;out+="xref\n0 "+n+"\n0000000000 65535 f \n";for(let i=1;i<n;i++)out+=String(off[i]).padStart(10,"0")+" 00000 n \n";out+="trailer\n<< /Size "+n+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF";
+const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return new Blob([u],{type:"application/pdf"})};
+P.page();P.header(false);return P}
+function pdfResumo(m){const c=calc(m,acctF),o=openBal(m,acctF),f=o+c.bal,P=PDF("Resumo financeiro",ymLabel(m)+(acctF!=="all"?" · "+acctName(acctF):"")),W=P.W,M=P.M,R=W-M;
+const box=(x,w,lab,val,cl)=>{P.r(x,P.y-38,w,44,"#f3f1ea");P.t(x+8,P.y-12,lab,8.5,0,"#666666");P.t(x+8,P.y-30,val,13,1,cl)};
+const bw=(R-M-18)/4;box(M,bw,"Saldo inicial",brl(o),"#222222");box(M+bw+6,bw,"Entradas",brl(c.i),"#1b7a3d");box(M+2*(bw+6),bw,"Saídas",brl(c.o),"#b3261e");box(M+3*(bw+6),bw,"Saldo final",brl(f),"#1f5f8b");P.y-=62;
+P.t(M,P.y,"Resultado do mês: "+brl(c.net),11,1,c.net<0?"#b3261e":"#1b7a3d");P.y-=22;
+if(acctF==="all"&&accts().length>1){P.t(M,P.y,"Saldo por conta",11,1);P.y-=6;P.l(M,P.y,R,P.y);P.y-=14;accts().forEach(a=>{P.t(M+4,P.y,a.name,10);P.t(R,P.y,brl(openBal1(m,a.id)+calc(m,a.id).bal),10,1,"#222222","r");P.y-=15});P.y-=8}
+const sect=(ti,obj,cl)=>{const e=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!e.length)return;P.need(40);P.t(M,P.y,ti,11,1);P.y-=6;P.l(M,P.y,R,P.y);P.y-=14;const mx=e[0][1]||1,tot=e.reduce((s,x)=>s+x[1],0);e.forEach(([k,v])=>{P.need(18);P.t(M+4,P.y,pfit(k,200,10),10);const bwid=Math.max(2,150*v/mx);P.r(M+215,P.y-2,bwid,9,cl);P.t(R,P.y,brl(v)+"  ("+Math.round(100*v/tot)+"%)",10,0,"#222222","r");P.y-=16});P.t(R,P.y,"Total: "+brl(tot),10,1,"#222222","r");P.y-=24};
+sect("Entradas por categoria",c.ci,"#7cc89a");sect("Saídas por categoria",c.co,"#e69a94");
+const sa=c.tx.filter(x=>x.t==="out"&&!x.tr),ok=sa.filter(x=>x.img||x.link).length;P.need(30);P.t(M,P.y,"Comprovantes arquivados: "+ok+" de "+sa.length+" despesas",10,0,"#555555");return P.build()}
+function pdfDiario(m){const c=calc(m,acctF),P=PDF("Diário de lançamentos",ymLabel(m)+(acctF!=="all"?" · "+acctName(acctF):"")),W=P.W,M=P.M,R=W-M;let bal=openBal(m,acctF),ti=0,to=0;
+const X={d:M,h:M+46,c:M+172,a:M+262,e:R-125,s:R-62,b:R},hd=()=>{P.r(M-2,P.y-4,R-M+4,15,"#e6eef4");P.t(X.d,P.y,"Data",8.5,1);P.t(X.h,P.y,"Descrição",8.5,1);P.t(X.c,P.y,"Categoria",8.5,1);P.t(X.a,P.y,"Conta",8.5,1);P.t(X.e,P.y,"Entrada",8.5,1,"#222222","r");P.t(X.s,P.y,"Saída",8.5,1,"#222222","r");P.t(X.b,P.y,"Saldo",8.5,1,"#222222","r");P.y-=16};
+hd();P.t(X.h,P.y,"Saldo inicial",9,1,"#555555");P.t(X.b,P.y,brl(bal),9,1,"#555555","r");P.y-=14;
+const rows=c.tx.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);let last="";
+rows.forEach(x=>{P.need(16,hd);const i=x.t==="in";bal+=i?x.v:-x.v;if(!x.tr){if(i)ti+=x.v;else to+=x.v}
+if(x.d!==last){P.l(M,P.y+11,R,P.y+11,"#e2e2e2");P.t(X.d,P.y,fmtD(x.d),9,1);last=x.d}
+P.t(X.h,P.y,pfit(x.h||"",120,9),9);P.t(X.c,P.y,pfit(x.c||"",85,8.5,0),8.5,0,"#555555");P.t(X.a,P.y,pfit(acctName(x.a),62,8,0),8,0,"#555555");
+if(i)P.t(X.e,P.y,brl(x.v),9,0,x.tr?"#555555":"#1b7a3d","r");else P.t(X.s,P.y,brl(x.v),9,0,x.tr?"#555555":"#b3261e","r");P.t(X.b,P.y,brl(bal),9,0,"#222222","r");P.y-=14});
+if(!rows.length)P.t(X.h,P.y,"Nenhum lançamento neste mês.",9,0,"#777777");
+P.need(46);P.y-=4;P.l(M,P.y+10,R,P.y+10,"#1f5f8b");P.t(X.h,P.y-2,"Total do mês (sem transferências)",9,1);P.t(X.e,P.y-2,brl(ti),9,1,"#1b7a3d","r");P.t(X.s,P.y-2,brl(to),9,1,"#b3261e","r");P.t(X.b,P.y-2,brl(bal),9,1,"#222222","r");P.y-=16;
+P.t(M,P.y-2,"Transferências entre contas aparecem em cinza e não entram nos totais.",8,0,"#777777");return P.build()}
+async function dlPdf(kind){const m=document.getElementById("pm");try{if(!dls)throw 0;const b=kind==="d"?pdfDiario(ym):pdfResumo(ym);await dls.save({filename:(kind==="d"?"diario-":"resumo-")+ym+".pdf",data:b});m.textContent="PDF enviado para download."}catch(e){m.textContent="Não foi possível gerar o PDF."}}
 function summaryText(m,det){const c=calc(m,acctF),o=openBal(m,acctF),f=o+c.bal,L=[];L.push("*Fluxo de Caixa · "+cfg.name+"*","📅 "+ymLabel(m)+(acctF!=="all"?" · "+acctName(acctF):""),"");L.push("Saldo inicial: "+brl(o),"⬆️ Entradas: "+brl(c.i),"⬇️ Saídas: "+brl(c.o),"📊 Resultado do mês: "+brl(c.net),"🏦 *Saldo final: "+brl(f)+"*","");if(acctF==="all"&&accts().length>1){L.push("*Saldo por conta*");accts().forEach(a=>L.push("• "+a.name+": "+brl(openBal1(m,a.id)+calc(m,a.id).bal)));L.push("")}
 const ce=Object.entries(c.ci).sort((a,b)=>b[1]-a[1]),cs=Object.entries(c.co).sort((a,b)=>b[1]-a[1]);if(ce.length){L.push("*Entradas*");ce.forEach(([k,v])=>L.push("• "+k+": "+brl(v)));L.push("")}if(cs.length){L.push("*Saídas*");cs.forEach(([k,v])=>L.push("• "+k+": "+brl(v)));L.push("")}
 if(det){const sa=c.tx.filter(x=>x.t==="out"&&!x.tr);if(sa.length){L.push("*Despesas do mês*");sa.forEach(x=>L.push(fmtD(x.d)+" "+x.h+" — "+brl(x.v)+((x.img||x.link)?" ✅":"")));L.push("")}}
@@ -249,6 +291,7 @@ const dv=el("input",{placeholder:"Cole o link da pasta do Drive (https://drive.g
 a.append(el("h2",{textContent:"Pasta do Drive com os comprovantes"}),el("div",{className:"card"},dv,el("div",{className:"bar"},/^https:\/\//.test(cfg.drive||"")&&el("a",{href:cfg.drive,target:"_blank",rel:"noopener noreferrer",textContent:"Abrir pasta no Drive",className:"pri",style:"padding:11px 14px;border-radius:10px;text-decoration:none"})),
 el("p",{className:"mut small",textContent:"Esta página não envia arquivos ao Drive sozinha. Baixe a foto de cada comprovante (em Lançamentos, toque em 📎 e depois em “Baixar foto”) e suba na pasta pelo app do Drive. Depois cole o link do arquivo no lançamento para ficar ligado ao pagamento."})));
 const sd=noDoc(c.tx);a.append(el("h2",{textContent:"Comprovantes do mês"}),el("div",{className:"card"},el("div",{textContent:sd.length?sd.length+" despesa(s) ainda sem comprovante:":"Todas as despesas do mês têm comprovante."}),...sd.map(x=>el("div",{className:"row"},el("span",{className:"d",textContent:fmtD(x.d)}),el("div",{className:"x",textContent:x.h}),el("span",{className:"v out",textContent:brl(x.v)}),btn("Anexar",()=>dlgDoc(x))))));
+a.append(el("h2",{textContent:"Relatórios em PDF"}),el("div",{className:"card"},el("p",{className:"mut small",style:"margin:0 0 8px",textContent:"Resumo do mês e diário dos lançamentos, com o nome da capela. Respeita a conta escolhida no topo."}),el("div",{className:"bar"},btn("📄 Resumo do mês (PDF)",()=>dlPdf("r"),"pri"),btn("📒 Diário dos lançamentos (PDF)",()=>dlPdf("d"))),el("span",{id:"pm",className:"small mut"})));
 a.append(el("h2",{textContent:"Exportar planilha"}),el("div",{className:"card"},el("div",{className:"bar"},dls?[btn("Baixar "+MES[+ym.slice(5)-1]+" (CSV)",()=>exp([ym])),btn("Baixar tudo (CSV)",()=>exp(Object.keys(months).sort()))]:el("span",{className:"mut",textContent:"Download indisponível nesta visualização."}),el("span",{id:"em",className:"small mut"}))),el("h2",{textContent:"Backup (importante)"}),el("div",{className:"card"},el("p",{className:"mut small",style:"margin:0 0 8px",textContent:"Os dados ficam só neste tablet. Se limpar os dados do navegador ou trocar de aparelho, eles se perdem. Baixe um backup uma vez por semana e guarde no Drive."}),el("div",{className:"bar"},btn("Baixar backup completo",backup,"pri"),btn("Restaurar backup",()=>document.getElementById("rb").click()),el("input",{id:"rb",type:"file",accept:".json,application/json",hidden:true,onchange:e=>restore(e.target.files[0])})),el("span",{id:"bm",className:"small mut"})))}
 async function backup(){const m=document.getElementById("bm");try{const imgs={};await idb("readonly",st=>{const r=st.openCursor();r.onsuccess=()=>{const c=r.result;if(c){imgs[c.key]=c.value;c.continue()}};return r});await new Promise(ok=>setTimeout(ok,300));await dls.save({filename:"backup-fluxo-igreja-"+todayS()+".json",data:JSON.stringify({v:1,cfg,months,imgs})});m.textContent="Backup baixado. Guarde no Drive."}catch(e){m.textContent="Não foi possível gerar o backup."}}
 async function restore(f){const m=document.getElementById("bm");if(!f)return;try{const j=JSON.parse(await f.text());if(!j||typeof j.months!=="object")throw 0;for(const[k,v]of Object.entries(j.months||{})){if(!/^\d{4}-\d{2}$/.test(k)||!Array.isArray(v.tx))continue;const cur=months[k]?.tx||[],ids=new Set(cur.map(x=>x.id));months[k]={tx:cur.concat(v.tx.filter(x=>x&&!ids.has(x.id)))}}if(j.cfg){cfg={...j.cfg,...cfg,drive:cfg.drive||j.cfg.drive||"",base:cfg.base||j.cfg.base||null}}for(const[id,d]of Object.entries(j.imgs||{}))if(typeof d==="string"&&d.startsWith("data:image/"))await saveImg(id,d);lsSave();render();setMsg("Backup restaurado (lançamentos novos foram somados).")}catch(e){m.textContent="Arquivo de backup inválido."}}
